@@ -14,7 +14,7 @@ Unlike raw `Adafruit_SSD1306`, **EasyOLED** handles partial dirty-box text updat
 EasyOLED oled(128, 64);
 
 void setup() {
-  oled.begin(0x3C);
+  if (!oled.begin(0x3C)) return;
   oled.setBatchMode(true);        // defer I2C pushes until flush()
   oled.setMinRefreshMs(50);       // cap at 20 FPS for fast loops
 }
@@ -39,7 +39,7 @@ void loop() {
 | SDA | A4 | SDA (D14) | GPIO 21 | D2 (GPIO 4) |
 | SCL | A5 | SCL (D15) | GPIO 22 | D1 (GPIO 5) |
 
-## Key Features (v2.1.0)
+## Key Features (v2.1.1)
 
 * **Flicker-Free Field Updates:** `writeField()`, `writeFieldFloat()` clear only the exact bounding box of the field before redrawing—no full-screen `clear()` flash.
 * **Live Rolling Sparkline Graphs:** `pushGraphValue()`, `drawGraph()`, `clearGraph()` using a fixed 32-point ring buffer (AVR-safe).
