@@ -22,7 +22,7 @@ class EasyOLED {
     EasyOLED(int w, int h);
 
     // v1.0.3-compatible initialization + optional TwoWire bus support
-    void begin(uint8_t address = 0x3C);
+    bool begin(uint8_t address = 0x3C);
     bool beginOnBus(uint8_t address = 0x3C, TwoWire* wire = &Wire, int8_t rstPin = -1);
 
     // Frame pacing & batching
@@ -92,7 +92,7 @@ class EasyOLED {
     uint8_t _graphCount = 0;
 
     int computeAlignedX(int x, const char* text, int size, Align align);
-    void commitFrame(bool force = false);
+    void commitFrame(bool force = false, bool ignoreBatch = false);
 };
 
 #endif
