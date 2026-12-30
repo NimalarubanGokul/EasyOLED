@@ -1,0 +1,43 @@
+name: Arduino CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fqbn:
+          - arduino:avr:uno
+          - arduino:renesas_uno:unor4wifi
+          - esp32:esp32:esp32
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install core and dependencies
+        run: |
+          arduino-cli core update-index --additional-urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          if [[ "${{ matrix.fqbn }}" == arduino:avr:* ]]; then
+            arduino-cli core install arduino:avr
+          elif [[ "${{ matrix.fqbn }}" == arduino:renesas_uno:* ]]; then
+            arduino-cli core install arduino:renesas_uno
+          else
+            arduino-cli core install esp32:esp32 --additional-urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          fi
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306"
+
+      - name: Compile examples
+        run: |
+          for sketch in examples/*/*.ino; do
+            echo "Compiling $sketch for ${{ matrix.fqbn }}"
+            arduino-cli compile --fqbn "${{ matrix.fqbn }}" --library . "$sketch"
+          done
