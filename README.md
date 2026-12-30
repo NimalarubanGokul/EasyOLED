@@ -1,49 +1,64 @@
+[![Arduino CI](https://github.com/NimalarubanGokul/EasyOLED/actions/workflows/arduino-ci.yml/badge.svg)](https://github.com/NimalarubanGokul/EasyOLED/actions/workflows/arduino-ci.yml)
+
 # EasyOLED
 
-**EasyOLED** is a lightweight wrapper around `Adafruit_SSD1306` and `Adafruit_GFX` that simplifies drawing text, numbers, shapes, progress bars, headers, and scrolling log panels on I2C SSD1306 OLED displays.
+Flicker-free C++ UI wrapper around `Adafruit_SSD1306` and `Adafruit_GFX` for **0.96" / 0.91" I2C SSD1306 OLED displays** on **Arduino Uno/Nano (AVR)**, **ESP32**, **ESP8266**, and **Arduino UNO R4 WiFi**.
 
-Version **2.0.0** is fully backward-compatible with **v1.0.3** while adding **batch rendering**, **refresh throttling**, **text alignment**, **UI widgets**, and a **compact log console**.
+Unlike raw `Adafruit_SSD1306`, **EasyOLED** handles partial dirty-box text updates (`writeField()`), rolling sparkline graphs, battery indicators, status pills, batch frame pacing, and scrolling log panels in one line per widget—with **zero heap fragmentation** on AVR.
 
-## What's New in v2.0.0
+## Quick Start
 
-* **Batch rendering & frame pacing:** Defer I2C screen updates with batch mode, manual flushing, and minimum refresh intervals to avoid slowing down fast loops (such as Wi-Fi, ESP-NOW, or OTA tasks).
+```cpp
+#include <EasyOLED.h>
 
-* **Text alignment & formatting:** Built-in left, center, and right alignment, integer and C-string overloads, fixed-decimal float printing, and `printf`-style formatting.
+EasyOLED oled(128, 64);
 
-* **UI widgets:** Filled or unfilled boxes, horizontal progress bars, and inverted header bars with optional right-aligned status tags.
+void setup() {
+  oled.begin(0x3C);
+  oled.setBatchMode(true);        // defer I2C pushes until flush()
+  oled.setMinRefreshMs(50);       // cap at 20 FPS for fast loops
+}
 
-* **Mini scrolling log buffer:** A compact ring buffer for storing and displaying recent status messages inside a bordered panel.
+void loop() {
+  static float voltage = 7.8f;
+  oled.drawHeaderBar("ROVER HUD", "ONLINE");
+  oled.writeFieldFloat(voltage, 1, 0, 18, 42, 2);  // flicker-free update
+  oled.drawBattery(82, 18, 22, 10, 78, true);
+  oled.pushGraphValue(voltage);
+  oled.drawGraph(0, 36, 128, 26, 6.0f, 8.4f, true);
+  oled.flush();
+}
+```
 
-* **Multi-bus support:** Initialize displays on custom I2C buses with an optional reset pin.
+## Wiring (I2C SSD1306)
 
-* **Direct escape hatch:** Access the underlying `Adafruit_SSD1306` instance whenever you need full Adafruit GFX control.
+| OLED Pin | Uno / Nano | UNO R4 WiFi | ESP32 | ESP8266 |
+|---|---|---|---|---|
+| VCC | 5V or 3.3V | 5V or 3.3V | 3.3V | 3.3V |
+| GND | GND | GND | GND | GND |
+| SDA | A4 | SDA (D14) | GPIO 21 | D2 (GPIO 4) |
+| SCL | A5 | SCL (D15) | GPIO 22 | D1 (GPIO 5) |
+
+## Key Features (v2.1.0)
+
+* **Flicker-Free Field Updates:** `writeField()`, `writeFieldFloat()` clear only the exact bounding box of the field before redrawing—no full-screen `clear()` flash.
+* **Live Rolling Sparkline Graphs:** `pushGraphValue()`, `drawGraph()`, `clearGraph()` using a fixed 32-point ring buffer (AVR-safe).
+* **Dashboard Widgets:** `drawBattery()`, `drawStatusPill()`, `drawProgressBar()`, `drawHeaderBar()`, outlined/filled `drawBox()`.
+* **Frame Pacing & Batching:** `setBatchMode()`, `setMinRefreshMs()`, `flush()`, `setAutoDisplay()`.
+* **Mini Scrolling Log Console:** `pushLog()`, `pushLogf()`, `drawLogPanel()`, `clearLogs()`.
+* **Multi-Bus & Escape Hatch:** `beginOnBus(addr, &Wire1, rstPin)` and `raw()` for direct `Adafruit_SSD1306` access.
 
 ## Dependencies
 
-Install these libraries from the Arduino Library Manager:
-
+Install from the Arduino Library Manager:
 * **Adafruit GFX Library**
-
 * **Adafruit SSD1306**
-
-## API Overview
-
-* **Initialization:** Create a display instance, start it on the default `Wire` bus, or initialize it on a specific `TwoWire` bus with an optional reset pin.
-
-* **Frame Control & Batching:** Clear the buffer, toggle auto-display or batch mode, throttle refresh intervals, manually flush frames, or access the raw Adafruit driver.
-
-* **Text & Numbers:** Print strings, C-strings, integers, floats, fixed-decimal floats, or `printf`-formatted text with optional alignment and auto-clear.
-
-* **Shapes & Widgets:** Draw lines, outlined or filled rectangles, progress bars, and top header bars.
-
-* **Mini Log Buffer:** Push plain or formatted log lines into a 6-line ring buffer, clear the buffer, and render it inside a bordered panel.
 
 ## Authors
 
 * **Nimalaruban Gokul** (Maintainer)
-
 * **Deevesh Venkatesh**
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](https://github.com/NimalarubanGokul/EasyOLED/blob/main/LICENSE) file for details.
+[MIT](LICENSE)
