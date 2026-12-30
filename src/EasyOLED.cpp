@@ -6,6 +6,7 @@
 EasyOLED::EasyOLED(int w, int h)
     : _width(w), _height(h), _wire(&Wire), _rstPin(-1), _display(w, h, &Wire, -1) {
   clearLogs();
+  clearGraph();
 }
 
 void EasyOLED::begin(uint8_t address) {
@@ -122,6 +123,41 @@ void EasyOLED::printfAt(int x, int y, int size, bool autoClear, const char* fmt,
   write(buf, x, y, size, autoClear, ALIGN_LEFT);
 }
 
+// ---------------- v2.1.0: Flicker-Free Partial Field Updates ----------------
+
+void EasyOLED::writeField(const char* text, int x, int y, int fieldWidthPx, int size, Align align) {
+  if (text == nullptr || fieldWidthPx <= 0 || size <= 0) return;
+  int h = 8 * size;
+  int clearX = x;
+  if (align == ALIGN_CENTER) clearX = x - (fieldWidthPx / 2);
+  else if (align == ALIGN_RIGHT) clearX = x - fieldWidthPx;
+
+  _display.fillRect(clearX, y, fieldWidthPx, h, SSD1306_BLACK);
+  int drawX = computeAlignedX(x, text, size, align);
+  _display.setTextSize(size);
+  _display.setTextColor(SSD1306_WHITE);
+  _display.setCursor(drawX, y);
+  _display.print(text);
+  commitFrame(false);
+}
+
+void EasyOLED::writeField(int number, int x, int y, int fieldWidthPx, int size, Align align) {
+  char buf[24];
+  snprintf(buf, sizeof(buf), "%d", number);
+  writeField(buf, x, y, fieldWidthPx, size, align);
+}
+
+void EasyOLED::writeFieldFloat(float number, uint8_t decimals, int x, int y, int fieldWidthPx, int size, Align align) {
+  if (decimals > 6) decimals = 6;
+  char fmt[12];
+  char buf[24];
+  snprintf(fmt, sizeof(fmt), "%%.%uf", (unsigned)decimals);
+  snprintf(buf, sizeof(buf), fmt, number);
+  writeField(buf, x, y, fieldWidthPx, size, align);
+}
+
+// ---------------- Shapes & Widgets ----------------
+
 void EasyOLED::drawBox(int x, int y, int w, int h) {
   drawBox(x, y, w, h, false);
 }
@@ -148,6 +184,7 @@ void EasyOLED::drawProgressBar(int x, int y, int w, int h, float ratio, bool bor
   int innerW = border ? w - 4 : w;
   int innerH = border ? h - 4 : h;
   if (innerW > 0 && innerH > 0) {
+    _display.fillRect(innerX, innerY, innerW, innerH, SSD1306_BLACK);
     int fillW = (int)lroundf(innerW * ratio);
     if (fillW > 0) {
       _display.fillRect(innerX, innerY, fillW, innerH, SSD1306_WHITE);
@@ -178,6 +215,131 @@ void EasyOLED::drawHeaderBar(const char* title, const char* rightTag) {
   commitFrame(false);
 }
 
+// ---------------- v2.1.0: Dashboard Widgets ----------------
+
+void EasyOLED::drawBattery(int x, int y, int w, int h, uint8_t percent, bool showPercentText) {
+  if (percent > 100) percent = 100;
+  if (w < 8) w = 8;
+  if (h < 6) h = 6;
+
+  int capW = 2;
+  int bodyW = w - capW;
+  int capH = (h > 6) ? (h - 4) : 2;
+  int capY = y + (h - capH) / 2;
+
+  _display.fillRect(x, y, w, h, SSD1306_BLACK);
+  _display.drawRect(x, y, bodyW, h, SSD1306_WHITE);
+  _display.fillRect(x + bodyW, capY, capW, capH, SSD1306_WHITE);
+
+  int innerW = bodyW - 4;
+  int innerH = h - 4;
+  if (innerW > 0 && innerH > 0) {
+    int fillW = (int)lroundf((innerW * percent) / 100.0f);
+    if (fillW > 0) {
+      _display.fillRect(x + 2, y + 2, fillW, innerH, SSD1306_WHITE);
+    }
+  }
+
+  if (showPercentText) {
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%u%%", (unsigned)percent);
+    _display.fillRect(x + w + 3, y, 26, 8, SSD1306_BLACK);
+    _display.setTextSize(1);
+    _display.setTextColor(SSD1306_WHITE);
+    _display.setCursor(x + w + 3, y + (h - 8) / 2);
+    _display.print(buf);
+  }
+  commitFrame(false);
+}
+
+void EasyOLED::drawStatusPill(int x, int y, const char* label, bool inverted) {
+  if (label == nullptr) return;
+  int16_t x1 = 0, y1 = 0;
+  uint16_t tw = 0, th = 0;
+  _display.setTextSize(1);
+  _display.getTextBounds(label, 0, 0, &x1, &y1, &tw, &th);
+
+  int pw = (int)tw + 6;
+  int ph = 11;
+  if (inverted) {
+    _display.fillRoundRect(x, y, pw, ph, 3, SSD1306_WHITE);
+    _display.setTextColor(SSD1306_BLACK, SSD1306_WHITE);
+  } else {
+    _display.fillRoundRect(x, y, pw, ph, 3, SSD1306_BLACK);
+    _display.drawRoundRect(x, y, pw, ph, 3, SSD1306_WHITE);
+    _display.setTextColor(SSD1306_WHITE);
+  }
+  _display.setCursor(x + 3, y + 2);
+  _display.print(label);
+  _display.setTextColor(SSD1306_WHITE);
+  commitFrame(false);
+}
+
+// ---------------- v2.1.0: Rolling Sparkline Graph ----------------
+
+void EasyOLED::clearGraph() {
+  _graphHead = 0;
+  _graphCount = 0;
+  for (uint8_t i = 0; i < GRAPH_CAPACITY; i++) {
+    _graphBuf[i] = 0.0f;
+  }
+}
+
+void EasyOLED::pushGraphValue(float value) {
+  _graphBuf[_graphHead] = value;
+  _graphHead = (_graphHead + 1) % GRAPH_CAPACITY;
+  if (_graphCount < GRAPH_CAPACITY) _graphCount++;
+}
+
+void EasyOLED::drawGraph(int x, int y, int w, int h, float minVal, float maxVal, bool border) {
+  if (w < 4 || h < 4 || maxVal <= minVal) return;
+
+  _display.fillRect(x, y, w, h, SSD1306_BLACK);
+  if (border) {
+    _display.drawRect(x, y, w, h, SSD1306_WHITE);
+  }
+
+  if (_graphCount < 2) {
+    commitFrame(false);
+    return;
+  }
+
+  int innerX = border ? x + 2 : x;
+  int innerY = border ? y + 2 : y;
+  int innerW = border ? w - 4 : w;
+  int innerH = border ? h - 4 : h;
+  if (innerW < 2 || innerH < 2) {
+    commitFrame(false);
+    return;
+  }
+
+  uint8_t start = (uint8_t)((_graphHead + GRAPH_CAPACITY - _graphCount) % GRAPH_CAPACITY);
+  float span = maxVal - minVal;
+
+  int prevX = -1, prevY = -1;
+  for (uint8_t i = 0; i < _graphCount; i++) {
+    uint8_t idx = (start + i) % GRAPH_CAPACITY;
+    float v = _graphBuf[idx];
+    if (v < minVal) v = minVal;
+    if (v > maxVal) v = maxVal;
+
+    float norm = (v - minVal) / span;
+    int px = innerX + (int)lroundf((float)i * (float)(innerW - 1) / (float)(GRAPH_CAPACITY - 1));
+    int py = innerY + (innerH - 1) - (int)lroundf(norm * (float)(innerH - 1));
+
+    if (prevX >= 0) {
+      _display.drawLine(prevX, prevY, px, py, SSD1306_WHITE);
+    } else {
+      _display.drawPixel(px, py, SSD1306_WHITE);
+    }
+    prevX = px;
+    prevY = py;
+  }
+  commitFrame(false);
+}
+
+// ---------------- Mini Scrolling Log Buffer ----------------
+
 void EasyOLED::clearLogs() {
   _logHead = 0;
   _logCount = 0;
@@ -202,6 +364,7 @@ void EasyOLED::pushLogf(const char* fmt, ...) {
 }
 
 void EasyOLED::drawLogPanel(int x, int y, int w, int h, int size) {
+  _display.fillRect(x, y, w, h, SSD1306_BLACK);
   _display.drawRect(x, y, w, h, SSD1306_WHITE);
   const int lineH = 8 * size;
   int maxVisible = (h - 4) / lineH;
