@@ -36,8 +36,15 @@ jobs:
           arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306"
 
       - name: Compile examples
+        shell: bash
         run: |
-          for sketch in examples/*/*.ino; do
+          shopt -s nullglob
+          sketches=(examples/*/*.ino)
+          if [ ${#sketches[@]} -eq 0 ]; then
+            echo "No example sketches found under examples/*/*.ino" >&2
+            exit 1
+          fi
+          for sketch in "${sketches[@]}"; do
             echo "Compiling $sketch for ${{ matrix.fqbn }}"
             arduino-cli compile --fqbn "${{ matrix.fqbn }}" --library . "$sketch"
           done
