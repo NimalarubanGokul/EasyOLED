@@ -9,8 +9,8 @@ EasyOLED::EasyOLED(int w, int h)
   clearGraph();
 }
 
-void EasyOLED::begin(uint8_t address) {
-  beginOnBus(address, _wire, _rstPin);
+bool EasyOLED::begin(uint8_t address) {
+  return beginOnBus(address, _wire, _rstPin);
 }
 
 bool EasyOLED::beginOnBus(uint8_t address, TwoWire* wire, int8_t rstPin) {
@@ -36,7 +36,7 @@ void EasyOLED::setAutoDisplay(bool enabled) {
 void EasyOLED::setBatchMode(bool enabled) {
   _batchMode = enabled;
   if (!_batchMode) {
-    commitFrame(true);
+    commitFrame(true, true);
   }
 }
 
@@ -49,9 +49,9 @@ bool EasyOLED::canUpdate(uint32_t nowMs) const {
   return (uint32_t)(nowMs - _lastDisplayMs) >= _minRefreshMs;
 }
 
-void EasyOLED::commitFrame(bool force) {
+void EasyOLED::commitFrame(bool force, bool ignoreBatch) {
   if (!_autoDisplay && !force) return;
-  if (_batchMode && !force) return;
+  if (_batchMode && !ignoreBatch && !force) return;
 
   uint32_t now = millis();
   if (!force && !canUpdate(now)) return;
@@ -61,7 +61,7 @@ void EasyOLED::commitFrame(bool force) {
 }
 
 void EasyOLED::flush(bool force) {
-  commitFrame(force || _batchMode);
+  commitFrame(force, true);
 }
 
 int EasyOLED::computeAlignedX(int x, const char* text, int size, Align align) {
@@ -123,7 +123,7 @@ void EasyOLED::printfAt(int x, int y, int size, bool autoClear, const char* fmt,
   write(buf, x, y, size, autoClear, ALIGN_LEFT);
 }
 
-// ---------------- v2.1.0: Flicker-Free Partial Field Updates ----------------
+// ---------------- v2.1.x: Flicker-Free Partial Field Updates ----------------
 
 void EasyOLED::writeField(const char* text, int x, int y, int fieldWidthPx, int size, Align align) {
   if (text == nullptr || fieldWidthPx <= 0 || size <= 0) return;
@@ -215,7 +215,7 @@ void EasyOLED::drawHeaderBar(const char* title, const char* rightTag) {
   commitFrame(false);
 }
 
-// ---------------- v2.1.0: Dashboard Widgets ----------------
+// ---------------- v2.1.x: Dashboard Widgets ----------------
 
 void EasyOLED::drawBattery(int x, int y, int w, int h, uint8_t percent, bool showPercentText) {
   if (percent > 100) percent = 100;
@@ -265,7 +265,7 @@ void EasyOLED::drawStatusPill(int x, int y, const char* label, bool inverted) {
     _display.fillRoundRect(x, y, pw, ph, 3, SSD1306_WHITE);
     _display.setTextColor(SSD1306_BLACK, SSD1306_WHITE);
   } else {
-    _display.fillRoundRect(x, y, pw, ph, 3, SSD1306_BLACK);
+    _display.fillRect(x, y, pw, ph, SSD1306_BLACK);
     _display.drawRoundRect(x, y, pw, ph, 3, SSD1306_WHITE);
     _display.setTextColor(SSD1306_WHITE);
   }
