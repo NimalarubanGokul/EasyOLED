@@ -5,6 +5,14 @@ All notable changes to **EasyOLED** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-30
+
+### Fixed
+- `flush()` now respects `_minRefreshMs` throttling during batch mode via an internal `commitFrame(force, ignoreBatch)` path.
+- `drawStatusPill()` now clears the pill bounding box with `fillRect(..., SSD1306_BLACK)` before drawing un-inverted rounded pills to prevent corner artifacts on state transitions.
+- `begin()` now returns `bool` matching `beginOnBus()`, remaining backward-compatible with callers that ignore the return value.
+- `arduino-ci.yml` now enables `shopt -s nullglob` and fails explicitly if no `examples/*/*.ino` sketches are present.
+
 ## [2.1.0] - 2026-12-30
 
 ### Added
