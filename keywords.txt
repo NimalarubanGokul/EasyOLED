@@ -1,4 +1,5 @@
 EasyOLED	KEYWORD1
+begin	KEYWORD2
 beginOnBus	KEYWORD2
 setAutoDisplay	KEYWORD2
 setBatchMode	KEYWORD2
@@ -8,10 +9,17 @@ flush	KEYWORD2
 write	KEYWORD2
 writeFloat	KEYWORD2
 printfAt	KEYWORD2
+writeField	KEYWORD2
+writeFieldFloat	KEYWORD2
 drawBox	KEYWORD2
 drawLine	KEYWORD2
 drawProgressBar	KEYWORD2
 drawHeaderBar	KEYWORD2
+drawBattery	KEYWORD2
+drawStatusPill	KEYWORD2
+clearGraph	KEYWORD2
+pushGraphValue	KEYWORD2
+drawGraph	KEYWORD2
 clearLogs	KEYWORD2
 pushLog	KEYWORD2
 pushLogf	KEYWORD2
